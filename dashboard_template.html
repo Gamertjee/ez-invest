@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EZ invest – S&amp;P 500 dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+:root{--bg:#f3f8f5;--card:#fff;--ink:#16241c;--mut:#5f6f66;--line:#dfeae3;--navy:#14532d;--green:#16a34a;--soft:#e8f5ec;--red:#c2413b;--amber:#d9822b}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+header{background:linear-gradient(120deg,#14532d,#16a34a);color:#fff;padding:22px 28px;display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:10px}
+header .upd{font-size:12.5px;background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.35);padding:6px 12px;border-radius:999px}
+nav{position:sticky;top:0;z-index:5;background:#fff;border-bottom:1px solid var(--line);display:flex;gap:4px;overflow-x:auto;padding:6px 20px}
+nav a{color:var(--navy);text-decoration:none;font-size:13px;padding:6px 10px;border-radius:6px;white-space:nowrap}
+nav a:hover{background:var(--soft)}
+.card{border-top:3px solid var(--green)}
+.warn{background:#fff7ed;border:1px solid #fed7aa;color:#9a3412;border-radius:8px;padding:8px 12px;margin-top:10px;font-size:13px}
+.ok{background:var(--soft);border:1px solid #bbe5c8;color:#14532d;border-radius:8px;padding:8px 12px;margin-top:10px;font-size:13px}
+.tag{display:inline-block;font-weight:700;font-size:11.5px;padding:2px 8px;border-radius:999px;color:#fff}
+.tag.up{background:var(--green)}.tag.dn{background:var(--red)}
+.explain{background:var(--soft);border-radius:8px;padding:10px 14px;font-size:13px;margin-top:12px}
+header h1{margin:0;font-size:26px;letter-spacing:.5px}
+header p{margin:4px 0 0;opacity:.85;font-size:13px}
+main{max-width:1240px;margin:0 auto;padding:20px}
+.grid{display:grid;gap:16px}
+.g4{grid-template-columns:repeat(auto-fit,minmax(210px,1fr))}
+.g2{grid-template-columns:repeat(auto-fit,minmax(420px,1fr))}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px 18px}
+.card h2{font-size:15px;margin:0 0 4px}
+.card .sub{color:var(--mut);font-size:12.5px;margin:0 0 12px}
+.kpi .lab{color:var(--mut);font-size:12px;text-transform:uppercase;letter-spacing:.4px}
+.kpi .val{font-size:26px;font-weight:700;margin-top:2px}
+.kpi .note{color:var(--mut);font-size:12px}
+.verdict{display:flex;gap:18px;align-items:center;flex-wrap:wrap}
+.badge{font-weight:800;font-size:22px;padding:10px 18px;border-radius:8px;color:#fff}
+.buy{background:var(--green)}.cash{background:var(--red)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.chip{border:1px solid var(--line);border-radius:999px;padding:5px 11px;font-size:12.5px;background:#fff}
+.chip b.up{color:var(--green)}.chip b.dn{color:var(--red)}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th{color:var(--mut);font-weight:600;font-size:12px;cursor:pointer}
+tr.best td{background:var(--soft);font-weight:600}
+.tablewrap{overflow-x:auto}
+.btns{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+.btns button{border:1px solid var(--line);background:#fff;border-radius:6px;padding:4px 10px;font-size:12px;cursor:pointer}
+.btns button.on{background:var(--navy);color:#fff;border-color:var(--navy)}
+.chk{display:flex;flex-wrap:wrap;gap:10px;font-size:12.5px;margin-bottom:8px}
+.cv{position:relative;height:320px}
+.cv.s{height:240px}
+.method p{margin:6px 0}
+.small{font-size:12px;color:var(--mut)}
+code{background:#f1f3f5;padding:1px 4px;border-radius:4px;font-size:12px}
+footer{text-align:center;color:var(--mut);font-size:12px;padding:20px}
+</style>
+</head>
+<body>
+<header>
+  <div><h1>EZ invest</h1><p id="hdr"></p></div>
+  <div class="upd" id="upd"></div>
+</header>
+<nav><a href="#nu">Signaal</a><a href="#dag">Dagelijkse check</a><a href="#koers">Koers</a><a href="#race">Horse race</a><a href="#wealth">Groei van €1</a><a href="#stat">Nauwkeurigheid</a><a href="#logit">Logit</a><a href="#grid">Faber</a><a href="#coef">Modellen</a><a href="#methode">Methode</a></nav>
+<main>
+  <section class="card" id="nu">
+    <h2>Signaal voor de lopende maand</h2>
+    <p class="sub" id="nu-sub"></p>
+    <div class="verdict"><div id="badge" class="badge"></div><div id="verdict-txt"></div></div>
+    <div class="chips" id="chips"></div>
+    <div class="explain" id="explain"></div>
+  </section>
+
+  <section class="card" style="margin-top:16px" id="dag">
+    <h2>Dagelijkse check: wat als de maand vandaag zou eindigen?</h2>
+    <p class="sub" id="dag-sub"></p>
+    <div class="tablewrap"><table id="t-dag"></table></div>
+    <div id="dag-msg"></div>
+    <h2 style="margin-top:16px">Predictors</h2>
+    <p class="sub">Waarden op het einde van de laatste volledige maand (input voor het maandsignaal) en vandaag (input voor de dagelijkse check).</p>
+    <div class="tablewrap"><table id="t-feat"></table></div>
+  </section>
+
+  <section class="grid g4" style="margin-top:16px">
+    <div class="card kpi"><div class="lab">Laatste slotkoers</div><div class="val" id="k-close"></div><div class="note" id="k-close-n"></div></div>
+    <div class="card kpi"><div class="lab">Afstand tot SMA10</div><div class="val" id="k-gap"></div><div class="note" id="k-gap-n"></div></div>
+    <div class="card kpi"><div class="lab">Drawdown t.o.v. top</div><div class="val" id="k-dd"></div><div class="note" id="k-dd-n"></div></div>
+    <div class="card kpi"><div class="lab">VIX / 3m T-bill / 10j</div><div class="val" id="k-vix" style="font-size:20px"></div><div class="note">angstindex / korte rente / lange rente (jaarbasis)</div></div>
+  </section>
+
+  <section class="card" style="margin-top:16px" id="koers">
+    <h2>S&amp;P 500 en het 10-maands voortschrijdend gemiddelde (SMA10)</h2>
+    <p class="sub">Dagelijkse slotkoers met de SMA10 van de maandslotkoersen (Faber-regel). Koers boven de lijn = trend positief.</p>
+    <div class="btns" id="rng"></div>
+    <div class="cv"><canvas id="c-price"></canvas></div>
+    <div class="cv s" style="margin-top:10px"><canvas id="c-dd"></canvas></div>
+  </section>
+
+  <section class="card" style="margin-top:16px" id="race">
+    <h2>Horse race: economische waarde (out-of-sample)</h2>
+    <p class="sub" id="race-sub"></p>
+    <div class="tablewrap"><table id="t-perf"></table></div>
+    <p class="small">Combinatie (basis) = meerderheid van gemiddelde, AR(1), ARX (volatiliteit), Logit-GLM en Faber-grid; Combinatie (uitgebreid) = idem met de versies met alle predictors. Sharpe ratio = geannualiseerde gemiddelde excess return / geannualiseerde standaarddeviatie van de excess return. Max drawdown = grootste daling van piek tot dal. Klik op een kolom om te sorteren. Groen = hoogste Sharpe ratio.</p>
+  </section>
+
+  <section class="grid g2" style="margin-top:16px">
+    <div class="card" id="wealth">
+      <h2>Groei van €1 (out-of-sample)</h2>
+      <p class="sub">Elke strategie belegt 100% in de S&amp;P 500 bij een koopsignaal en 100% in T-bills (cash) anders.</p>
+      <div class="chk" id="w-chk"></div>
+      <div class="cv"><canvas id="c-wealth"></canvas></div>
+    </div>
+    <div class="card" id="dds">
+      <h2>Drawdowns van de strategieën</h2>
+      <p class="sub">Zelfde selectie als links: hoe diep elke strategie onder haar vorige top zakte.</p>
+      <div class="cv"><canvas id="c-sdd"></canvas></div>
+    </div>
+  </section>
+
+  <section class="grid g2" style="margin-top:16px">
+    <div class="card" id="stat">
+      <h2>Horse race: statistische nauwkeurigheid</h2>
+      <p class="sub">Voorspelling van de excess return van volgende maand. R²<sub>OS</sub> = 1 − MSE<sub>model</sub>/MSE<sub>gemiddelde</sub>; positief = beter dan het historische gemiddelde.</p>
+      <div class="tablewrap"><table id="t-mse"></table></div>
+      <h2 style="margin-top:16px">Confusion matrix van de signalen</h2>
+      <p class="sub">Positief = koopsignaal; werkelijk positief = excess return &gt; 0 in die maand.</p>
+      <div class="tablewrap"><table id="t-conf"></table></div>
+    </div>
+    <div class="card" id="logit">
+      <h2>Logit-GLM: kans op een positieve maand</h2>
+      <p class="sub">P(Y<sub>t+1</sub>=1) = exp(z)/(1+exp(z)), z = β<sub>0</sub> + β<sub>1</sub>·excess return<sub>t</sub> + β<sub>2</sub>·afstand SMA10<sub>t</sub> + β<sub>3</sub>·volatiliteit<sub>t</sub>. Koopsignaal als de kans &gt; cutoff 0,5. De uitgebreide versie voegt VIX, term spread, momentum en Δ T-bill toe.</p>
+      <div class="cv"><canvas id="c-logit"></canvas></div>
+    </div>
+  </section>
+
+  <section class="grid g2" style="margin-top:16px">
+    <div class="card" id="grid">
+      <h2>Grid search op m in de Faber-regel</h2>
+      <p class="sub">Beleg als P<sub>t</sub> ≥ m·SMA10<sub>t</sub>. Bovenaan: Sharpe ratio per m over de hele periode (in-sample, enkel ter illustratie: deze kennis had je vooraf niet). Onderaan: de m die de backtest elke maand opnieuw koos met enkel data uit het verleden.</p>
+      <div class="cv s"><canvas id="c-grid"></canvas></div>
+      <div class="cv s" style="margin-top:10px"><canvas id="c-mstar"></canvas></div>
+    </div>
+    <div class="card" id="coef">
+      <h2>Laatst geschatte modellen</h2>
+      <p class="sub" id="coef-sub"></p>
+      <div class="tablewrap"><table id="t-coef"></table></div>
+      <div class="cv s" style="margin-top:12px"><canvas id="c-fc"></canvas></div>
+    </div>
+  </section>
+
+  <section class="card method" style="margin-top:16px" id="methode">
+    <h2>Methode (zoals in Financial Services Analytics)</h2>
+    <p><b>Data.</b> Dagelijkse S&amp;P 500 (^GSPC, prijsindex zonder dividenden), 3-maands T-bill (^IRX) als risicovrije rente en VIX via Yahoo Finance, en de 10-jaarsrente (DGS10) via FRED. Omgezet naar maanddata: maandrendement R<sub>t</sub> = P<sub>t</sub>/P<sub>t−1</sub> − 1, excess return = R<sub>t</sub> − r<sub>f</sub>, gerealiseerde volatiliteit = standaarddeviatie van de dagrendementen in de maand × √252. Rendementen zijn stationair, prijzen niet: daarom modelleren we rendementen.</p>
+    <p><b>Backtest met expanding window.</b> Op het einde van elke maand t wordt elk model opnieuw geschat op alle maanden vanaf januari 2010 tot t, en voorspelt het maand t+1. Alle features zijn gelagd (gekend op t), dus geen look-ahead bias. De eerste 36 maanden (2010–2012) zijn de initiële trainingsperiode; alles daarna is out-of-sample.</p>
+    <p><b>Modellen.</b> Historisch gemiddelde (benchmark); AR(1): Y<sub>t</sub> = β<sub>0</sub> + β<sub>1</sub>Y<sub>t−1</sub> + ε<sub>t</sub>; ARX: Y<sub>t</sub> = β<sub>0</sub> + β<sub>1</sub>Y<sub>t−1</sub> + β<sub>2</sub>X<sub>t−1</sub> + ε<sub>t</sub> met X = volatiliteit; ARX en logit-GLM met alle predictors (excess return, volatiliteit, afstand tot SMA10, VIX, term spread = 10j − 3m, momentum 12-1 = P<sub>t−1</sub>/P<sub>t−12</sub> − 1, verandering T-bill-rente), allemaal gekend op t; logit-GLM met cutoff 0,5 (geschat met maximum likelihood); Faber-regel (P ≥ SMA10) en Faber met grid search op m ∈ [0,80; 1,20], criterium Sharpe ratio; combinatie = koopsignaal als minstens 3 van de 5 modellen bullish zijn (basis: gemiddelde, AR(1), ARX, logit, Faber-grid; uitgebreid: idem met de versies met alle predictors). Beide combinaties zijn vooraf vastgelegd, niet gekozen op basis van de resultaten.</p>
+    <p><b>Dagelijkse check.</b> Het officiële signaal wordt één keer per maand vastgelegd, op het einde van de maand. Elke handelsdag past het dashboard de laatst geschatte modellen toe op de data van vandaag, alsof de maand vandaag zou eindigen (rendement maand-tot-nu, volatiliteit maand-tot-nu, SMA10 met de koers van vandaag). Dat is indicatief: het toont of een signaal dreigt te kantelen op het einde van de maand.</p>
+    <p><b>Van voorspelling naar positie.</b> Verwachte excess return &gt; 0 (of kans &gt; 0,5, of koers boven m·SMA10) → 100% aandelen; anders 100% T-bills.</p>
+    <p><b>Beperkingen.</b> Geen transactiekosten of belastingen; prijsindex zonder dividenden (buy-and-hold is in werkelijkheid iets beter); één markt en één periode, en met meer predictors stijgt het risico op overfitting (vooral in de eerste jaren met weinig trainingsdata), dus de resultaten kunnen toeval of overfitting zijn. Een goede backtest is geen garantie voor de toekomst (modelrisico). Dit is een studieproject, geen beleggingsadvies.</p>
+  </section>
+</main>
+<footer>EZ invest · gegenereerd door ez_invest.py · studieproject, geen beleggingsadvies</footer>
+
+<script>
+const D = /*__DATA__*/null;
+const pct=(x,d=1)=>x==null||isNaN(x)?"–":(x*100).toFixed(d).replace(".",",")+"%";
+const num=(x,d=2)=>x==null||isNaN(x)?"–":Number(x).toFixed(d).replace(".",",");
+const nf=x=>Number(x).toLocaleString("nl-BE",{maximumFractionDigits:2});
+const COL={"Buy-and-hold":"#16241c","Historisch gemiddelde":"#9ca3af","AR(1)":"#2563eb","ARX (volatiliteit)":"#7c3aed","ARX (alle predictors)":"#a855f7","Logit-GLM":"#d9822b","Logit-GLM (alle predictors)":"#b45309","Faber (m = 1)":"#14b8a6","Faber (grid search m)":"#16a34a","Combinatie (basis)":"#c2413b","Combinatie (uitgebreid)":"#e11d48"};
+Chart.defaults.font.family='-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif';
+Chart.defaults.font.size=11.5;
+const M=D.meta;
+const fdate=s=>{const d=new Date(s);return d.toLocaleDateString("nl-BE",{day:"numeric",month:"short",year:"numeric"})};
+document.getElementById("hdr").textContent=`Tactische S&P 500-allocatie met de methodes uit de les · data ${fdate(M.data_start)} – ${fdate(M.data_end)}`;
+document.getElementById("upd").textContent=`Laatste koers: ${fdate(M.data_end)} · bijgewerkt ${M.generated}`;
+
+// ---- signaal nu
+const nextMonth=new Date(M.signal_month_end);nextMonth.setDate(nextMonth.getDate()+5);
+const mName=nextMonth.toLocaleDateString("nl-BE",{month:"long",year:"numeric"});
+document.getElementById("nu-sub").textContent=`Modellen geschat op data tot en met ${fdate(M.signal_month_end)} (laatste volledige maand). Signaal = positie voor ${mName}.`;
+const b=document.getElementById("badge");
+b.textContent=D.combo?"KOPEN / BELEGD BLIJVEN":"CASH (T-BILLS)";b.className="badge "+(D.combo?"buy":"cash");
+const nBull=Object.values(D.signals).filter(s=>s.signal).length;
+document.getElementById("verdict-txt").innerHTML=`<b>${nBull} van ${Object.keys(D.signals).length}</b> modellen geven een koopsignaal.<br><span class="small">Combinatie (basis): ${D.combo?"beleggen":"niet beleggen"} · Combinatie (uitgebreid): ${D.combo_all?"beleggen":"niet beleggen"}. De koers van ${fdate(M.data_end)} staat ${pct(M.live_gap)} ${M.live_gap>=0?"boven":"onder"} de SMA10.</span>`;
+{const bh=D.perf["Buy-and-hold"],cb=D.perf["Combinatie (basis)"];const best=Object.entries(D.perf).reduce((a,b)=>b[1].sharpe>a[1].sharpe?b:a);
+document.getElementById("explain").innerHTML=`<b>Wat betekent dit?</b> Het badge-advies is de meerderheidsstem van 5 modellen (combinatie basis), geschat op het einde van ${fdate(M.signal_month_end)} en geldig tot het einde van deze maand. Eerlijk resultaat van de backtest (${M.oos_months} maanden, enkel data uit het verleden): de hoogste Sharpe ratio is van <b>${best[0]}</b> (${num(best[1].sharpe)}); buy-and-hold haalt ${num(bh.sharpe)} met max drawdown ${pct(bh.max_dd)}, de combinatie ${num(cb.sharpe)} met ${pct(cb.max_dd)}. Maandrendementen voorspellen is moeilijk (R²<sub>OS</sub> rond 0): gebruik de signalen vooral als risicobeheer, niet als zekerheid.`;}
+const chips=document.getElementById("chips");
+for(const [k,s] of Object.entries(D.signals)){
+  const c=document.createElement("div");c.className="chip";
+  let v=s.kind.startsWith("verwachte")?pct(s.value,2)+" verwacht":s.kind.startsWith("kans")?"kans "+pct(s.value,0):s.kind==="gekozen m"?"m = "+num(s.value):pct(s.value,2)+" t.o.v. SMA10";
+  c.innerHTML=`${k}: <b class="${s.signal?"up":"dn"}">${s.signal?"KOPEN":"CASH"}</b> <span class="small">(${v})</span>`;
+  chips.appendChild(c);
+}
+
+// ---- KPI's
+document.getElementById("k-close").textContent=nf(M.last_close);
+const g=document.getElementById("k-gap");g.textContent=(M.live_gap>=0?"+":"")+pct(M.live_gap);g.style.color=M.live_gap>=0?"var(--green)":"var(--red)";
+document.getElementById("k-gap-n").textContent="SMA10 = "+nf(M.live_sma10);
+document.getElementById("k-dd").textContent=pct(M.dd_now);
+document.getElementById("k-dd-n").textContent="hoogste slot: "+nf(M.ath);
+document.getElementById("k-vix").textContent=num(M.last_vix,1)+" / "+num(M.last_tbill,2)+"% / "+num(M.last_y10,2)+"%";
+document.getElementById("k-close-n").textContent="slot "+fdate(M.data_end)+" · "+(M.day_change>=0?"+":"")+pct(M.day_change,2)+" vandaag";
+
+// ---- koersgrafiek
+const DD=D.daily;let priceChart,ddChart;
+function sliceFrom(start){const i=DD.date.findIndex(d=>d>=start);return i<0?0:i}
+function drawPrice(start){
+  const i=sliceFrom(start);const lab=DD.date.slice(i);
+  const ds=[{label:"S&P 500",data:DD.close.slice(i),borderColor:"#14532d",borderWidth:1.3,pointRadius:0},
+            {label:"SMA10 (maandelijks)",data:DD.sma10.slice(i),borderColor:"#d9822b",borderWidth:1.6,pointRadius:0,stepped:true}];
+  if(priceChart){priceChart.data.labels=lab;priceChart.data.datasets.forEach((d,j)=>d.data=ds[j].data);priceChart.update();}
+  else priceChart=new Chart(document.getElementById("c-price"),{type:"line",data:{labels:lab,datasets:ds},
+    options:{maintainAspectRatio:false,animation:false,interaction:{mode:"index",intersect:false},
+      scales:{x:{ticks:{maxTicksLimit:10,callback:function(v){return this.getLabelForValue(v).slice(0,7)}}},y:{title:{display:true,text:"indexpunten"}}},
+      plugins:{tooltip:{callbacks:{label:c=>c.dataset.label+": "+nf(c.parsed.y)}}}}});
+  const ddd=DD.dd.slice(i);
+  if(ddChart){ddChart.data.labels=lab;ddChart.data.datasets[0].data=ddd;ddChart.update();}
+  else ddChart=new Chart(document.getElementById("c-dd"),{type:"line",data:{labels:lab,datasets:[{label:"Drawdown S&P 500",data:ddd,borderColor:"#c2413b",backgroundColor:"rgba(194,65,59,.15)",fill:true,borderWidth:1,pointRadius:0}]},
+    options:{maintainAspectRatio:false,animation:false,interaction:{mode:"index",intersect:false},
+      scales:{x:{ticks:{maxTicksLimit:10,callback:function(v){return this.getLabelForValue(v).slice(0,7)}}},y:{ticks:{callback:v=>pct(v,0)}}},
+      plugins:{tooltip:{callbacks:{label:c=>"Drawdown: "+pct(c.parsed.y)}}}}});
+}
+const ranges=[["1 jaar",1],["3 jaar",3],["5 jaar",5],["10 jaar",10],["Alles",99]];
+const rng=document.getElementById("rng");
+ranges.forEach(([t,y],k)=>{const bt=document.createElement("button");bt.textContent=t;bt.onclick=()=>{
+  [...rng.children].forEach(x=>x.classList.remove("on"));bt.classList.add("on");
+  const e=new Date(M.data_end);e.setFullYear(e.getFullYear()-y);drawPrice(y===99?"2010-01-01":e.toISOString().slice(0,10));};
+  rng.appendChild(bt);if(y===99)bt.classList.add("on");});
+drawPrice("2010-01-01");
+
+// ---- performance tabel
+document.getElementById("race-sub").textContent=`Zelfde out-of-sample periode voor alle strategieën: ${fdate(M.oos_start).replace(/^\d+ /,"")} – ${fdate(M.oos_end).replace(/^\d+ /,"")} (${M.oos_months} maanden). ${D.perf["Historisch gemiddelde"].invested===1?"Het historische gemiddelde was altijd positief en zat dus altijd belegd: identiek aan buy-and-hold.":""}`;
+const cols=[["Strategie",null],["Rendement/jaar","ann_return",pct],["Volatiliteit/jaar","ann_vol",pct],["Sharpe ratio","sharpe",x=>num(x)],["Max drawdown","max_dd",pct],["% maanden belegd","invested",x=>pct(x,0)],["Wissels","switches",x=>x],["€1 wordt","final_wealth",x=>"€"+num(x)]];
+let sortKey="sharpe",sortDir=-1;
+function drawPerf(){
+  const rows=Object.entries(D.perf).sort((a,b)=>sortDir*(a[1][sortKey]-b[1][sortKey]));
+  const best=Object.entries(D.perf).reduce((a,b)=>b[1].sharpe>a[1].sharpe?b:a)[0];
+  const t=document.getElementById("t-perf");t.innerHTML="";
+  const h=t.insertRow();cols.forEach(([n,k])=>{const th=document.createElement("th");th.textContent=n+(k===sortKey?(sortDir<0?" ▾":" ▴"):"");
+    if(k)th.onclick=()=>{sortDir=sortKey===k?-sortDir:-1;sortKey=k;drawPerf()};h.appendChild(th)});
+  rows.forEach(([name,p])=>{const r=t.insertRow();if(name===best)r.className="best";
+    cols.forEach(([n,k,f])=>{const c=r.insertCell();c.textContent=k?f(p[k]):name;})});
+}
+drawPerf();
+
+// ---- wealth + drawdown strategieën
+const MO=D.monthly;let wChart,sdChart;
+const sel=new Set(["Buy-and-hold","Faber (m = 1)","Combinatie (basis)","Combinatie (uitgebreid)"]);
+function drawWealth(){
+  const names=Object.keys(MO.wealth).filter(n=>sel.has(n));
+  const mk=(src,fmt)=>names.map(n=>({label:n,data:src[n],borderColor:COL[n],borderWidth:n==="Buy-and-hold"?2.2:1.5,pointRadius:0}));
+  const opt=(ycb,lab)=>({maintainAspectRatio:false,animation:false,interaction:{mode:"index",intersect:false},
+    scales:{x:{ticks:{maxTicksLimit:8,callback:function(v){return this.getLabelForValue(v).slice(0,7)}}},y:{ticks:{callback:ycb}}},
+    plugins:{legend:{display:false},tooltip:{callbacks:{label:lab}}}});
+  if(wChart)wChart.destroy();if(sdChart)sdChart.destroy();
+  wChart=new Chart(document.getElementById("c-wealth"),{type:"line",data:{labels:MO.date,datasets:mk(MO.wealth)},options:opt(v=>"€"+num(v,1),c=>c.dataset.label+": €"+num(c.parsed.y))});
+  sdChart=new Chart(document.getElementById("c-sdd"),{type:"line",data:{labels:MO.date,datasets:mk(MO.dd)},options:opt(v=>pct(v,0),c=>c.dataset.label+": "+pct(c.parsed.y))});
+}
+const wc=document.getElementById("w-chk");
+Object.keys(MO.wealth).forEach(n=>{const l=document.createElement("label");const i=document.createElement("input");i.type="checkbox";i.checked=sel.has(n);
+  i.onchange=()=>{i.checked?sel.add(n):sel.delete(n);drawWealth()};l.appendChild(i);
+  const sw=document.createElement("span");sw.style.cssText=`display:inline-block;width:10px;height:10px;border-radius:2px;margin:0 4px 0 3px;background:${COL[n]}`;
+  l.appendChild(sw);l.appendChild(document.createTextNode(n));wc.appendChild(l)});
+drawWealth();
+
+// ---- MSE + confusion
+(function(){
+  const t=document.getElementById("t-mse");t.innerHTML="<tr><th>Model</th><th>MSE (×10⁴)</th><th>R²<sub>OS</sub></th></tr>";
+  for(const [k,v] of Object.entries(D.mse)){const r=t.insertRow();r.insertCell().textContent=k;r.insertCell().textContent=num(v*1e4,3);r.insertCell().textContent=pct(D.r2_os[k],2);}
+  const c=document.getElementById("t-conf");c.innerHTML="<tr><th>Signaal</th><th>TP</th><th>FP</th><th>TN</th><th>FN</th><th>Accuracy</th><th>Precision</th><th>Recall</th></tr>";
+  for(const [k,v] of Object.entries(D.conf)){const r=c.insertRow();[k,v.TP,v.FP,v.TN,v.FN,pct(v.accuracy),pct(v.precision),pct(v.recall)].forEach(x=>r.insertCell().textContent=x);}
+})();
+
+// ---- logit kans
+new Chart(document.getElementById("c-logit"),{type:"line",data:{labels:MO.date,datasets:[
+  {label:"Logit-GLM",data:MO.p_up,borderColor:"#d9822b",borderWidth:1.6,pointRadius:0},
+  {label:"Logit-GLM (alle predictors)",data:MO.p_up_all,borderColor:"#16a34a",borderWidth:1.4,pointRadius:0},
+  {label:"Cutoff 0,5",data:MO.date.map(()=>0.5),borderColor:"#c2413b",borderDash:[5,4],borderWidth:1,pointRadius:0}]},
+  options:{maintainAspectRatio:false,animation:false,interaction:{mode:"index",intersect:false},
+    scales:{x:{ticks:{maxTicksLimit:8,callback:function(v){return this.getLabelForValue(v).slice(0,7)}}},y:{min:0,max:1,ticks:{callback:v=>pct(v,0)}}},
+    plugins:{tooltip:{callbacks:{label:c=>c.dataset.label+": "+pct(c.parsed.y)}}}}});
+
+// ---- grid
+new Chart(document.getElementById("c-grid"),{type:"line",data:{labels:D.grid_in_sample.map(x=>num(x.m)),datasets:[{label:"Sharpe ratio",data:D.grid_in_sample.map(x=>x.sharpe),borderColor:"#16a34a",spanGaps:false,pointRadius:2}]},
+  options:{maintainAspectRatio:false,animation:false,scales:{x:{title:{display:true,text:"m"}},y:{title:{display:true,text:"Sharpe ratio"}}},plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>"Sharpe: "+num(c.parsed.y,3)}}}}});
+new Chart(document.getElementById("c-mstar"),{type:"line",data:{labels:MO.date,datasets:[{label:"Gekozen m (enkel verleden)",data:MO.m_star,borderColor:"#14532d",stepped:true,pointRadius:0,borderWidth:1.5}]},
+  options:{maintainAspectRatio:false,animation:false,scales:{x:{ticks:{maxTicksLimit:8,callback:function(v){return this.getLabelForValue(v).slice(0,7)}}},y:{title:{display:true,text:"m"}}},plugins:{tooltip:{callbacks:{label:c=>"m = "+num(c.parsed.y)}}}}});
+
+// ---- coëfficiënten
+(function(){
+  const L=D.latest_models;
+  document.getElementById("coef-sub").textContent=`Geschat op ${L.n_train} maanden (modellen met alle predictors: ${L.n_train_all}), tot ${fdate(M.signal_month_end)}. p-waarde < 0,05 = significant op 5% (vetgedrukt).`;
+  const t=document.getElementById("t-coef");t.innerHTML="<tr><th>Model</th><th>Parameter</th><th>Schatting</th><th>p-waarde</th></tr>";
+  const add=(m,o)=>o.names.forEach((n,j)=>{const r=t.insertRow();[j?"":m,n,num(o.b[j],4),num(o.p[j],3)].forEach(x=>r.insertCell().textContent=x);if(o.p[j]<0.05)r.style.fontWeight="700"});
+  add("AR(1)",L.ar);add("ARX (volatiliteit)",L.arx);add("ARX (alle predictors)",L.arx_all);add("Logit-GLM",L.logit);add("Logit-GLM (alle predictors)",L.logit_all);
+  new Chart(document.getElementById("c-fc"),{type:"line",data:{labels:MO.date,datasets:[
+    {label:"Gerealiseerde excess return",data:MO.real,borderColor:"rgba(107,114,128,.45)",borderWidth:1,pointRadius:0},
+    {label:"AR(1)-voorspelling",data:MO.f_ar,borderColor:"#2563eb",borderWidth:1.5,pointRadius:0},
+    {label:"ARX-voorspelling",data:MO.f_arx,borderColor:"#7c3aed",borderWidth:1.5,pointRadius:0},
+    {label:"ARX (alle predictors)",data:MO.f_arx_all,borderColor:"#a855f7",borderWidth:1.2,pointRadius:0},
+    {label:"Historisch gemiddelde",data:MO.f_mean,borderColor:"#1b2430",borderWidth:1.5,pointRadius:0,borderDash:[4,3]}]},
+    options:{maintainAspectRatio:false,animation:false,interaction:{mode:"index",intersect:false},
+      scales:{x:{ticks:{maxTicksLimit:8,callback:function(v){return this.getLabelForValue(v).slice(0,7)}}},y:{ticks:{callback:v=>pct(v,0)}}},
+      plugins:{legend:{labels:{boxWidth:10}},tooltip:{callbacks:{label:c=>c.dataset.label+": "+pct(c.parsed.y,2)}}}}});
+})();
+// ---- dagelijkse check
+(function(){
+  const L=D.live,t=document.getElementById("t-dag"),msg=document.getElementById("dag-msg");
+  const tag=s=>`<span class="tag ${s?"up":"dn"}">${s?"KOPEN":"CASH"}</span>`;
+  const fv=(k,v)=>v==null?"–":k.startsWith("Logit")?"kans "+pct(v,0):k.startsWith("Faber")?pct(v,2)+" t.o.v. drempel":pct(v,2)+" verwacht";
+  if(!L.available){document.getElementById("dag-sub").textContent="De data eindigt op de laatste handelsdag van de maand: de maandsignalen hierboven zijn meteen de nieuwe signalen.";t.style.display="none";}
+  else{
+    document.getElementById("dag-sub").textContent=`Data van ${fdate(L.date)} (${L.days_in_month} handelsdagen in deze maand). De officiële signalen veranderen pas op het einde van de maand; deze tabel toont of ze dreigen te kantelen. SMA10 als de maand vandaag sluit: ${nf(L.sma_live)}; Faber-drempel (m = ${num(D.signals["Faber (grid search m)"].value)}): ${nf(L.faber_threshold)}.`;
+    t.innerHTML="<tr><th>Model</th><th>Maandsignaal</th><th>Als de maand vandaag eindigt</th><th>Waarde vandaag</th></tr>";
+    let flips=[];
+    for(const [k,r] of Object.entries(L.rows)){const row=t.insertRow();
+      row.insertCell().textContent=k;row.insertCell().innerHTML=tag(r.month);row.insertCell().innerHTML=tag(r.live)+(r.live!==r.month?" ⚠️":"");row.insertCell().textContent=fv(k,r.value);
+      if(r.live!==r.month)flips.push(k);}
+    for(const [k,a,b] of [["Combinatie (basis)",L.combo_month,L.combo],["Combinatie (uitgebreid)",L.combo_all_month,L.combo_all]]){
+      const row=t.insertRow();row.style.fontWeight="700";row.insertCell().textContent=k;row.insertCell().innerHTML=tag(a);row.insertCell().innerHTML=tag(b)+(a!==b?" ⚠️":"");row.insertCell().textContent="meerderheid van 5";if(a!==b)flips.push(k);}
+    msg.innerHTML=flips.length?`<div class="warn"><b>Let op:</b> ${flips.join(", ")} ${flips.length>1?"zouden":"zou"} kantelen als de maand vandaag eindigt. Nog geen officieel signaal: dat volgt op de laatste handelsdag van de maand.</div>`
+      :`<div class="ok">Geen enkel signaal dreigt te kantelen: de data van vandaag bevestigen de maandsignalen.</div>`;
+  }
+  const F=document.getElementById("t-feat"),lab=D.feature_labels,lv=L.available?L.features:null;
+  F.innerHTML=`<tr><th>Predictor</th><th>Eind ${fdate(M.signal_month_end)}</th><th>${lv?"Vandaag":""}</th></tr>`;
+  const fmt=(k,v)=>k==="vix"?num(v*100,1):pct(v,2);
+  for(const k of ["ex","vol","gap","vix","term","mom","dtb"]){const r=F.insertRow();r.insertCell().textContent=lab[k];r.insertCell().textContent=fmt(k,D.features_now[k]);r.insertCell().textContent=lv?fmt(k,lv[k]):"";}
+})();
+</script>
+</body>
+</html>

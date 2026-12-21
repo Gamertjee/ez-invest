@@ -1,0 +1,48 @@
+name: Dagelijkse update EZ invest
+
+on:
+  schedule:
+    # elke werkdag om 21:45 UTC = 22:45 Belgische wintertijd / 23:45 zomertijd,
+    # na het sluiten van Wall Street (22:00 Belgische tijd)
+    - cron: "45 21 * * 1-5"
+  workflow_dispatch: {}        # knop "Run workflow" om zelf een update te starten
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: ez-invest-update
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Koersen ophalen en modellen opnieuw draaien
+        run: python ez_invest.py --update
+      - name: Data en dashboard bewaren in de repository
+        run: |
+          git config user.name "ez-invest-bot"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add sp500_dataset.csv results.json dashboard.html
+          git diff --cached --quiet || git commit -m "Dagelijkse update $(date -u +%Y-%m-%d)"
+          git push
+      - name: Website klaarzetten
+        run: mkdir -p site && cp dashboard.html site/index.html
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: deploy
+        uses: actions/deploy-pages@v4
